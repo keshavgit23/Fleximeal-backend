@@ -36,7 +36,16 @@ const {
 const {
   getUpiSettingsController,
 } = require("../controllers/getUpiSettings.controller");
+const {
+  updateMealMenuController,
+} = require("../controllers/updateMealMenu.controller");
 const router = express.Router();
+
+router.put(
+  "/meals/:mealId/menu",
+  authenticate,
+  updateMealMenuController
+);
 
 router.get(
   "/setup",
