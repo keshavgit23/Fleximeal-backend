@@ -274,12 +274,60 @@ const approveMessPayment = async (paymentId, clerkId) => {
       ]
     );
 
+    const subscription = subscriptionRows[0];
+
+    await client.query(
+      `
+        INSERT INTO meal_confirmations (
+          meal_id,
+          user_id,
+          response
+        )
+        SELECT
+          m.meal_id,
+          $1,
+          'PENDING'
+        FROM meals m
+        WHERE m.profile_id = $2
+          AND m.status = 'ACTIVE'
+          AND m.meal_date >= $3::date
+          AND (
+            $4::date IS NULL
+            OR m.meal_date <= $4::date
+          )
+          AND (
+            (
+              $5::integer IS NOT NULL
+              AND EXISTS (
+                SELECT 1
+                FROM mess_plan_meals pm
+                WHERE pm.plan_id = $5
+                  AND pm.meal_type = m.meal_type
+              )
+            )
+            OR (
+              $5::integer IS NULL
+              AND m.meal_type = $6
+            )
+          )
+        ON CONFLICT (meal_id, user_id) DO NOTHING
+      `,
+      [
+        subscription.user_id,
+        subscription.profile_id,
+        subscription.start_date,
+        subscription.end_date,
+        subscription.plan_id,
+        subscription.meal_type,
+      ]
+    );
+
     await client.query("COMMIT");
 
     return {
       paymentId: payment.payment_id,
       status: "VERIFIED",
-      subscription: subscriptionRows[0],
+      subscription,
     };
   } catch (error) {
     await client.query("ROLLBACK");
